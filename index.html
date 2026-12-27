@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-title" content="العمليات">
+<title>نظام إدارة العمليات</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f4f6f9; font-family: Tahoma, Arial, sans-serif; }
+  iframe { position: fixed; top: 0; left: 0; width: 100%; height: 100%; height: 100dvh; border: 0; }
+  #wait { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; color: #0f3460; background: #f4f6f9; z-index: 2; }
+  #direct { display: none; color: #0f3460; font-weight: bold; }
+</style>
+</head>
+<body>
+<div id="wait"><div>جاري فتح النظام…</div><a id="direct" href="#">لم يفتح؟ اضغط هنا للدخول من الرابط المباشر</a></div>
+<iframe id="app" title="نظام إدارة العمليات" allow="clipboard-read; clipboard-write; fullscreen; web-share"></iframe>
+<noscript>يحتاج النظام إلى تفعيل JavaScript في المتصفح.</noscript>
+<script>
+(function () {
+  'use strict';
+  // رابط النشر في Google. إن تغيّر يومًا فعدّل هذا السطر فقط، وتبقى ملصقات QR صالحة
+  var APP = 'https://script.google.com/macros/s/AKfycbxKqt5GpnvkEOvaZcm9Gm2OY_QgHrzBGYzAIhHI7fWxiBIlUd94hOCMnz5W_oVCgl8glw/exec';
+
+  if (window.top !== window) return;   // لا تعمل داخل موقع آخر
+  var KEY = 'ops_s', frame = document.getElementById('app'), wait = document.getElementById('wait'), direct = document.getElementById('direct');
+  var ALLOWED = ['session', 'login', 'unit', 'r'];
+  function get() { try { return sessionStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+  function put(v) { try { if (v) sessionStorage.setItem(KEY, v); else sessionStorage.removeItem(KEY); } catch (e) {} }
+  function build(p) {
+    var q = ALLOWED.filter(function (k) { return p[k]; }).map(function (k) { return k + '=' + encodeURIComponent(p[k]); });
+    return APP + (q.length ? '?' + q.join('&') : '');
+  }
+  function parse(s) { var u = new URLSearchParams(s), p = {}; ALLOWED.forEach(function (k) { if (u.get(k)) p[k] = u.get(k).slice(0, 300); }); return p; }
+
+  // أول فتح: رمز الوحدة من ملصق QR إن وُجد، والجلسة المفتوحة في هذه النافذة (حتى لا يخرج المستخدم عند تحديث الصفحة)
+  var first = {}, unit = parse(location.search).unit;
+  if (unit) first.unit = unit;
+  if (get()) first.session = get();
+  direct.href = build(unit ? { unit: unit } : {});
+  var t = setTimeout(function () { direct.style.display = 'block'; }, 15000);
+  frame.addEventListener('load', function () { clearTimeout(t); wait.style.display = 'none'; });
+  frame.src = build(first);
+
+  // رسائل الانتقال من النظام نفسه فقط: من نطاق Google، ومن إطار داخل هذه الصفحة
+  window.addEventListener('message', function (e) {
+    if (!/^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|script\.google\.com)$/.test(e.origin)) return;
+    try { if (!e.source || e.source === window || e.source.top !== window) return; } catch (x) { return; }
+    var d = e.data || {};
+    if (d.ops === 'hello') { e.source.postMessage({ ops: 'shell' }, e.origin); return; }
+    if (d.ops !== 'go') return;
+    var p = parse(String(d.q || ''));
+    put(p.session || '');
+    frame.contentWindow.location.replace(build(p));
+  });
+})();
+</script>
+</body>
+</html>
