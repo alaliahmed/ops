@@ -24,6 +24,9 @@
   var APP = 'https://script.google.com/macros/s/AKfycbxiSm3eSx8JNoATlkLlYncYsNBDZKjAzAmIpuNxIEb488sLlyneKy_XJKD7BRii3pvCeA/exec';
 
   if (window.top !== window) return;   // لا تعمل داخل موقع آخر
+  // آيفون وآيباد فقط: منع التكبير التلقائي عند الكتابة في خانة الدخول، لأنه يبقى بعد الدخول فيُخرج القائمة وزر الخروج من الشاشة (التكبير بالإصبعين يبقى متاحًا)
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1))
+    document.querySelector('meta[name=viewport]').setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1');
   var KEY = 'ops_s', frame = document.getElementById('app'), wait = document.getElementById('wait'), direct = document.getElementById('direct');
   var ALLOWED = ['session', 'login', 'unit', 'r'];
   function get() { try { return sessionStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
@@ -40,7 +43,7 @@
   if (get()) first.session = get();
   direct.href = build(unit ? { unit: unit } : {});
   var t = setTimeout(function () { direct.style.display = 'block'; }, 15000);
-  frame.addEventListener('load', function () { clearTimeout(t); wait.style.display = 'none'; });
+  frame.addEventListener('load', function () { clearTimeout(t); wait.style.display = 'none'; window.scrollTo(0, 0); });   // وتعود الصفحة لمكانها إن أزاحتها لوحة المفاتيح
   frame.src = build(first);
 
   // رسائل الانتقال من النظام نفسه فقط: من نطاق Google، ومن إطار داخل هذه الصفحة
