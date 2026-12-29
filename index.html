@@ -29,8 +29,12 @@
     document.querySelector('meta[name=viewport]').setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1');
   var KEY = 'ops_s', frame = document.getElementById('app'), wait = document.getElementById('wait'), direct = document.getElementById('direct');
   var ALLOWED = ['session', 'login', 'unit', 'r'];
-  function get() { try { return sessionStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
-  function put(v) { try { if (v) sessionStorage.setItem(KEY, v); else sessionStorage.removeItem(KEY); } catch (e) {} }
+  // «تذكّرني»: يُحفظ على الجهاز البريد ومفتاح الجلسة فقط (لا كلمة مرور)، ويُهمل المفتاح بعد 12 ساعة أو عند تسجيل الخروج
+  var KEEP = 'ops_k', EM = 'ops_em', DAY = 12 * 3600000;
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k) || ''; if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} return ''; }
+  function kept() { try { var o = JSON.parse(ls(KEEP) || 'null'); if (o && o.s && Date.now() - o.t < DAY) return o.s; } catch (e) {} ls(KEEP, ''); return ''; }
+  function get() { var v = ''; try { v = sessionStorage.getItem(KEY) || ''; } catch (e) {} return v || kept(); }
+  function put(v) { try { if (v) sessionStorage.setItem(KEY, v); else sessionStorage.removeItem(KEY); } catch (e) {} if (!v) ls(KEEP, ''); }
   function build(p) {
     var q = ALLOWED.filter(function (k) { return p[k]; }).map(function (k) { return k + '=' + encodeURIComponent(p[k]); });
     return APP + (q.length ? '?' + q.join('&') : '');
@@ -52,9 +56,12 @@
     try { if (!e.source || e.source === window || e.source.top !== window) return; } catch (x) { return; }
     var d = e.data || {};
     if (d.ops === 'hello') { e.source.postMessage({ ops: 'shell' }, e.origin); return; }
+    if (d.ops === 'who') { if (ls(EM)) e.source.postMessage({ ops: 'em', v: ls(EM) }, e.origin); return; }
     if (d.ops !== 'go') return;
     var p = parse(String(d.q || ''));
     put(p.session || '');
+    if (d.rem === 1 && p.session) { ls(KEEP, JSON.stringify({ s: p.session, t: Date.now() })); ls(EM, String(d.em || '').slice(0, 120)); }
+    if (d.rem === 0) { ls(KEEP, ''); ls(EM, ''); }
     frame.contentWindow.location.replace(build(p));
   });
 })();
